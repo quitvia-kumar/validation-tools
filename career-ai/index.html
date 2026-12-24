@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Career AI — Free ATS-style Resume Checker for Indian Freshers (Validation Prototype)</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--ink:#f1f5f9;--mut:#94a3b8;--acc:#f59e0b;--ok:#22c55e;--bad:#f87171;--line:#334155}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+  h1{font-size:1.7rem;margin:.2em 0} h2{font-size:1.15rem;margin:1.4em 0 .4em}
+  .sub{color:var(--mut)} .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+  label{font-weight:600;display:block;margin:.6em 0 .3em}
+  textarea{width:100%;min-height:180px;background:#0b1220;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+  button{background:var(--acc);color:#111827;border:0;border-radius:10px;padding:12px 20px;font-weight:700;cursor:pointer;font-size:1rem}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;padding:8px 14px;font-size:.9rem}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .score{font-size:3rem;font-weight:800} .pill{display:inline-block;padding:2px 10px;border-radius:999px;margin:2px;font-size:.85rem;border:1px solid var(--line)}
+  .pill.ok{color:var(--ok);border-color:var(--ok)} .pill.miss{color:var(--bad);border-color:var(--bad)}
+  .bar{height:10px;background:#0b1220;border-radius:99px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--acc)}
+  .note{border-left:4px solid var(--acc);padding:8px 12px;background:#0b1220;border-radius:0 10px 10px 0}
+  .price{font-size:1.6rem;font-weight:800} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  footer{color:var(--mut);font-size:.9rem;margin-top:32px}
+</style>
+</head>
+<body>
+<main>
+  <p class="sub">Bucket 8 · Career AI for Indian freshers · Day-1 ₹0 validation prototype · not yet launched</p>
+  <h1>Resume ATS-style checker — Hinglish mein samjho, fix karo</h1>
+  <p class="sub">Paste your resume text and the target job description. Get a keyword match score, missing keywords,
+  quantified-bullet check and section completeness — with Hinglish explanations of every fix.</p>
+
+  <div class="note" role="note">
+    <strong>Privacy:</strong> your resume text <strong>never leaves your browser</strong> and is never stored.
+    This page makes no network calls, has no accounts and no analytics. The only thing saved on this device
+    is anonymous validation counts (checker completions and ₹299/₹499 test clicks — no resume, no name, no
+    contact details), so the price test can be measured; you can clear them below.
+    <br><strong>No guarantee:</strong> this tool only checks how well your resume matches a job description.
+    It does <strong>not</strong> guarantee a job, an interview, or shortlisting — koi bhi tool woh guarantee nahi de sakta.
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="ghost" id="sampleStrong" type="button">Load sample: strong resume</button>
+      <button class="ghost" id="sampleWeak" type="button">Load sample: weak resume</button>
+    </div>
+    <label for="resume">1) Your resume text (paste plain text)</label>
+    <textarea id="resume" placeholder="Name, email, skills, projects, education… yahan paste karo"></textarea>
+    <label for="jd">2) Target job description (paste from Naukri / company page)</label>
+    <textarea id="jd" placeholder="Job description yahan paste karo…"></textarea>
+    <p><button id="analyse" type="button">Check my resume →</button></p>
+    <p class="sub" id="err" role="alert"></p>
+  </div>
+
+  <section class="card" id="results" hidden aria-live="polite">
+    <h2>Your match score</h2>
+    <div class="row"><span class="score" id="scoreNum">–</span><span class="sub">/ 100<br><span id="scoreWord"></span></span></div>
+    <div class="bar"><i id="scoreBar" style="width:0%"></i></div>
+    <div id="breakdown"></div>
+    <h2>Keywords matched ✅</h2><div id="matched"></div>
+    <h2>Missing keywords ❌ — JD mein hai, resume mein nahi</h2><div id="missing"></div>
+    <h2>Quantified bullets (numbers wale points)</h2><div id="quant"></div>
+    <h2>Section completeness</h2><div id="sections"></div>
+    <h2>Fixes — Hinglish mein, priority order</h2><ol id="fixes"></ol>
+  </section>
+
+  <h2>Paid sprint (price test — not launched yet)</h2>
+  <p class="sub">Yeh sirf price test hai. Buttons sirf isi device par count hote hain (pehla click per price =
+  ek intent; repeat clicks alag se gin te hain) — no signup, no payment, no data sent anywhere.
+  Real launch store/KYC ke baad hoga.</p>
+  <div class="grid">
+    <div class="card">
+      <div class="price">₹299</div>
+      <p><strong>Resume Sprint (one-time)</strong><br>ATS keyword rewrite for 3 target JDs, quantified-bullet
+      rewrite, Naukri profile checklist, Hinglish feedback notes.</p>
+      <button type="button" data-intent="sprint299">I would pay ₹299 for this (test)</button>
+      <p class="sub">Test clicks on this page: <span id="count-sprint299">0</span></p>
+    </div>
+    <div class="card">
+      <div class="price">₹499</div>
+      <p><strong>Sprint + Interview Pack (one-time)</strong><br>Everything in ₹299, plus mock-interview
+      question bank for your role, HR-round Hinglish answers practice set, salary-negotiation script.</p>
+      <button type="button" data-intent="pack499">I would pay ₹499 for this (test)</button>
+      <p class="sub">Test clicks on this page: <span id="count-pack499">0</span></p>
+    </div>
+  </div>
+  <p class="note"><strong>Explicit no-guarantee:</strong> ₹299/₹499 sprint resume aur interview preparation improve
+  karta hai — job ya interview ki <strong>koi guarantee nahi</strong> hai, aur hum kabhi aisi guarantee nahi denge.</p>
+
+  <section class="card" id="funnel" aria-live="polite">
+    <h2>Validation counts on this device (local only)</h2>
+    <p class="sub" id="funnelStats">No counts yet.</p>
+    <p class="sub">Yeh counts sirf tumhare browser mein hain — hum tak kuch nahi pahuncha. Agar tum chaaho toh
+    summary copy karke jahan se tum aaye the (video/SEO page) wahan comment/message mein bhej sakte ho;
+    usmein resume ya personal detail nahi hoti. Bhejna bilkul optional hai.</p>
+    <div class="row">
+      <button class="ghost" id="copySummary" type="button">Copy my validation summary (no personal data)</button>
+      <button class="ghost" id="resetCounts" type="button">Clear counts on this device</button>
+    </div>
+    <p class="sub" id="copyStatus" role="status"></p>
+  </section>
+
+  <footer>Career AI validation prototype · ₹0 build · scores are a keyword-matching heuristic, not any company's
+  real ATS. Resume text never leaves this browser tab; only anonymous counts stay on this device.</footer>
+<nav class="card"><h2>Guides</h2><p><a href="seo-01-ats-resume-checker-freshers-india.html">seo-01-ats-resume-checker-freshers-india</a> · <a href="seo-02-resume-keywords-naukri-fresher.html">seo-02-resume-keywords-naukri-fresher</a> · <a href="seo-03-fresher-resume-mistakes-projects.html">seo-03-fresher-resume-mistakes-projects</a></p><p class="sub">Free checker, runs in your browser. No job, interview or shortlisting guarantee.</p></nav>
+</main>
+
+<script>
+/*SCORING-START*/
+// Pure scoring logic — no DOM, no network. Extracted and unit-tested headlessly by test-scoring.js.
+var CareerAI = (function () {
+  var STOP = {};
+  ("the and for with you your our are will have has from this that who what work working team years year experience " +
+   "required requirements responsibilities role job candidate skills skill knowledge ability strong good excellent " +
+   "including include includes using use used day days month months per into across within etc like well also " +
+   "should must can all any other more most new help build building develop development design support ensure " +
+   "opportunity company business product products services service india indian location office hybrid remote " +
+   "join looking seek seeking hire hiring apply application degree bachelor engineering computer science related field " +
+   "plus preferred bonus familiarity understanding exposure hands proven track record environment fast paced").split(" ")
+    .forEach(function (w) { STOP[w] = true; });
+
+  var SKILLS = ["javascript","typescript","python","java","c++","c#","golang","rust","php","ruby","kotlin","swift",
+    "react","angular","vue","node.js","express","django","flask","spring","spring boot","html","css","sql","mysql",
+    "postgresql","mongodb","redis","aws","azure","gcp","docker","kubernetes","git","github","linux","rest api","graphql",
+    "machine learning","deep learning","data analysis","excel","power bi","tableau","pandas","numpy","tensorflow",
+    "pytorch","testing","selenium","jest","ci/cd","jenkins","terraform","firebase","flutter","react native","android",
+    "ios","figma","ui/ux","seo","digital marketing","communication","problem solving","agile","scrum","jira","salesforce",
+    "sap","tally","accounting","customer support","content writing","data structures","algorithms","oop","dbms",
+    "operating systems","computer networks","api","json","xml","microservices","system design","debugging","automation"];
+
+  function norm(s) { return " " + String(s || "").toLowerCase().replace(/[^a-z0-9+#./ ]+/g, " ").replace(/\s+/g, " ") + " "; }
+  function hasTerm(hayNorm, term) {
+    var t = term.toLowerCase();
+    if (/^[a-z0-9 ]+$/.test(t)) return hayNorm.indexOf(" " + t + " ") !== -1 || hayNorm.indexOf(" " + t + "s ") !== -1;
+    return hayNorm.indexOf(t) !== -1;
+  }
+
+  function extractKeywords(jd) {
+    var jdNorm = norm(jd), found = [], seen = {};
+    SKILLS.forEach(function (s) { if (hasTerm(jdNorm, s) && !seen[s]) { seen[s] = true; found.push(s); } });
+    var freq = {};
+    jdNorm.trim().split(" ").forEach(function (w) {
+      if (w.length >= 4 && !STOP[w] && /^[a-z]+$/.test(w)) freq[w] = (freq[w] || 0) + 1;
+    });
+    Object.keys(freq).filter(function (w) { return freq[w] >= 2 && !seen[w]; })
+      .sort(function (a, b) { return freq[b] - freq[a] || (a < b ? -1 : 1); })
+      .slice(0, 12).forEach(function (w) { seen[w] = true; found.push(w); });
+    return found;
+  }
+
+  var SECTIONS = [
+    { key: "contact", label: "Contact (email / phone / LinkedIn / GitHub)",
+      test: function (t) { return /[\w.+-]+@[\w-]+\.[\w.]+/.test(t) || /(\+91[\s-]?)?[6-9]\d{9}/.test(t) || /linkedin|github/i.test(t); },
+      fix: "Contact section missing hai — recruiter tumhe reach hi nahi kar payega. Email + mobile + LinkedIn/GitHub upar clearly likho." },
+    { key: "summary", label: "Summary / objective",
+      test: function (t) { return /\b(summary|objective|profile|about me)\b/i.test(t); },
+      fix: "2-line summary add karo: tum kaun ho, kis role ke liye apply kar rahe ho, sabse strong skill kya hai." },
+    { key: "skills", label: "Skills section",
+      test: function (t) { return /\b(skills|technologies|tech stack|tools)\b/i.test(t); },
+      fix: "Alag 'Skills' section banao — ATS sabse pehle wahi scan karta hai. JD wale exact skill words use karo." },
+    { key: "projects", label: "Projects",
+      test: function (t) { return /\bprojects?\b/i.test(t); },
+      fix: "Fresher ke liye projects hi experience hain. 2–3 projects likho: kya banaya, kaunsi tech, kya result aaya." },
+    { key: "experience", label: "Experience / internship",
+      test: function (t) { return /\b(experience|internship|intern|worked at|employment)\b/i.test(t); },
+      fix: "Internship/freelance/college work bhi 'Experience' mein likho — khaali chhodne se resume weak lagta hai." },
+    { key: "education", label: "Education",
+      test: function (t) { return /\b(education|b\.?tech|b\.?e\.?|bca|mca|b\.?sc|degree|university|college)\b/i.test(t); },
+      fix: "Education section add karo: degree, college, year, CGPA/percentage (agar 7+ hai toh zaroor)." },
+    { key: "certifications", label: "Certifications / achievements",
+      test: function (t) { return /\b(certificat|achievements?|awards?|hackathon|courses?)\b/i.test(t); },
+      fix: "Ek relevant certification ya achievement add karo — fresher shortlist mein yahi tie-breaker banta hai." }
+  ];
+
+  function analyse(resume, jd) {
+    var rNorm = norm(resume);
+    var keywords = extractKeywords(jd);
+    var matched = keywords.filter(function (k) { return hasTerm(rNorm, k); });
+    var missing = keywords.filter(function (k) { return !hasTerm(rNorm, k); });
+    var keywordScore = keywords.length ? Math.round(50 * matched.length / keywords.length) : 0;
+
+    var lines = String(resume || "").split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var bullets = lines.filter(function (l) { return /^[-•*▪]/.test(l) || l.length > 40; });
+    var quantified = bullets.filter(function (l) { return /\d/.test(l) && /(\d+\s*(%|x|users?|customers?|ms|sec|seconds?|hours?|days?|projects?|apis?|requests?)|₹|\$|\d{2,})/i.test(l); });
+    var quantRatio = bullets.length ? quantified.length / bullets.length : 0;
+    var quantScore = Math.round(20 * Math.min(1, quantRatio / 0.5)); // half of bullets quantified = full marks
+
+    var sections = SECTIONS.map(function (s) { return { key: s.key, label: s.label, present: !!s.test(resume), fix: s.fix }; });
+    var presentCount = sections.filter(function (s) { return s.present; }).length;
+    var sectionScore = Math.round(20 * presentCount / SECTIONS.length);
+
+    var words = rNorm.trim() ? rNorm.trim().split(" ").length : 0;
+    var lengthScore = words >= 250 && words <= 900 ? 10 : words >= 120 ? 6 : words >= 50 ? 3 : 0;
+
+    var fixes = [];
+    if (missing.length) fixes.push("JD ke yeh keywords resume mein missing hain: " + missing.slice(0, 8).join(", ") +
+      ". Jo skills sach mein aati hain, unhe Skills + project bullets mein exact wahi words mein likho — jhooth mat likho, interview mein pakde jaoge.");
+    if (quantRatio < 0.5) fixes.push("Sirf " + quantified.length + "/" + bullets.length +
+      " bullets mein numbers hain. Har bullet mein result number mein likho — 'app banaya' ki jagah '500 users ke liye app banaya, load time 40% kam kiya'. Numbers = proof.");
+    sections.filter(function (s) { return !s.present; }).forEach(function (s) { fixes.push(s.fix); });
+    if (words < 250) fixes.push("Resume bahut chhota hai (" + words + " words). Projects aur skills detail mein likho — 350–700 words fresher ke liye sahi range hai.");
+    if (words > 900) fixes.push("Resume bahut lamba hai (" + words + " words). Fresher resume 1 page rakho — purani/irrelevant cheezein hatao.");
+    if (!fixes.length) fixes.push("Bahut badhiya — is JD ke hisaab se resume strong hai. Ab har nayi job ke liye keywords thoda tweak karke bhejo, ek hi resume sab jagah mat bhejo.");
+
+    return {
+      score: keywordScore + quantScore + sectionScore + lengthScore,
+      breakdown: { keywords: keywordScore, quantified: quantScore, sections: sectionScore, length: lengthScore },
+      keywords: keywords, matched: matched, missing: missing,
+      bullets: bullets.length, quantifiedBullets: quantified.length, quantRatio: quantRatio,
+      sections: sections, wordCount: words, fixes: fixes
+    };
+  }
+  return { analyse: analyse, extractKeywords: extractKeywords };
+})();
+/*SCORING-END*/
+
+
+/*INTENT-START*/
+// Pure validation-intent logic — no DOM, no network, no personal data.
+// Extracted and unit-tested headlessly by test-intent.js. Counts only:
+// a "real" completion excludes sample resumes; price intent is deduplicated
+// per price (first click = 1 unique intent, repeats counted separately).
+var CareerAIIntent = (function () {
+  function sanitizeSource(s) {
+    s = String(s || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24);
+    return s || "direct";
+  }
+  function emptySource() { return { pageViews: 0, completions: 0, intent299: 0, intent499: 0 }; }
+  function createState() {
+    return { v: 1, pageViews: 0, checkerAttempts: 0, checkerCompletions: 0,
+      sampleCompletions: 0, uniqueCompleter: 0,
+      scoreBands: { weak: 0, average: 0, strong: 0 },
+      intent299: 0, intent499: 0, intentClicks299: 0, intentClicks499: 0,
+      copySummary: 0, bySource: {} };
+  }
+  function band(score) { return score >= 75 ? "strong" : score >= 50 ? "average" : "weak"; }
+  function record(state, event, meta) {
+    meta = meta || {};
+    var src = sanitizeSource(meta.source);
+    if (!state.bySource[src]) state.bySource[src] = emptySource();
+    var b = state.bySource[src];
+    if (event === "page_view") { state.pageViews++; b.pageViews++; }
+    else if (event === "checker_attempt") { state.checkerAttempts++; }
+    else if (event === "checker_complete") {
+      if (meta.sample) { state.sampleCompletions++; }
+      else {
+        state.checkerCompletions++; state.uniqueCompleter = 1; b.completions++;
+        state.scoreBands[band(Number(meta.score) || 0)]++;
+      }
+    }
+    else if (event === "price_intent") {
+      if (meta.price === 299) { state.intentClicks299++; if (!state.intent299) { state.intent299 = 1; b.intent299++; } }
+      else if (meta.price === 499) { state.intentClicks499++; if (!state.intent499) { state.intent499 = 1; b.intent499++; } }
+    }
+    else if (event === "copy_summary") { state.copySummary++; }
+    return state;
+  }
+  function summary(state) {
+    var uniqueIntent = state.intent299 + state.intent499;
+    return { pageViews: state.pageViews, checkerAttempts: state.checkerAttempts,
+      checkerCompletions: state.checkerCompletions, sampleCompletions: state.sampleCompletions,
+      uniqueCompleter: state.uniqueCompleter, scoreBands: state.scoreBands,
+      intent299: state.intent299, intent499: state.intent499, uniqueIntent: uniqueIntent,
+      intentClicks299: state.intentClicks299, intentClicks499: state.intentClicks499,
+      // Per-browser rate is only meaningful once summaries are aggregated;
+      // defined here so every summary computes it the same way.
+      intentPerCompleter: state.uniqueCompleter ? uniqueIntent / state.uniqueCompleter : 0,
+      bySource: state.bySource };
+  }
+  function summaryText(state, source) {
+    var s = summary(state);
+    return "Career AI validation summary (local counts, no personal data): source=" + sanitizeSource(source) +
+      " completions=" + s.checkerCompletions + " sampleCompletions=" + s.sampleCompletions +
+      " scoreBands weak/average/strong=" + s.scoreBands.weak + "/" + s.scoreBands.average + "/" + s.scoreBands.strong +
+      " intent299(test)=" + s.intent299 + " intent499(test)=" + s.intent499 +
+      " | Rs299/Rs499 are test prices, nothing for sale. No job/interview guarantee.";
+  }
+  return { sanitizeSource: sanitizeSource, createState: createState, record: record,
+           summary: summary, summaryText: summaryText, band: band };
+})();
+/*INTENT-END*/
+
+(function () {
+  var SAMPLE_JD = [
+    "Junior Software Developer — Bengaluru (Hybrid)",
+    "We are looking for a fresher developer with strong JavaScript and React skills. You will build REST API",
+    "features with Node.js, write SQL queries for MySQL, and use Git and GitHub daily. Knowledge of Docker,",
+    "testing with Jest, and data structures and algorithms is required. Communication and problem solving",
+    "matter. Agile scrum team, Jira for tracking. JavaScript React Node.js SQL Git testing are core."
+  ].join("\n");
+  var STRONG = [
+    "Priya Sharma", "priya.sharma@gmail.com | +91 9876543210 | linkedin.com/in/priyasharma | github.com/priyasharma",
+    "Summary", "Fresher software developer skilled in JavaScript, React and Node.js, seeking junior developer role.",
+    "Skills", "JavaScript, React, Node.js, REST API, SQL, MySQL, Git, GitHub, Docker, Jest testing, data structures, algorithms, agile, scrum, Jira, communication, problem solving",
+    "Projects",
+    "- Built a React e-commerce app used by 500 users, cut page load time by 40% with code splitting",
+    "- Developed Node.js REST API handling 2000 requests per day, wrote 120 Jest tests with 85% coverage",
+    "- Designed MySQL schema for 15 tables, optimised SQL queries to respond in 80 ms",
+    "Experience", "Web development intern, 6 months — shipped 8 features, fixed 45 bugs",
+    "Education", "B.Tech Computer Science, VTU, 2026, CGPA 8.7",
+    "Certifications", "Meta Front-End Developer certificate; hackathon finalist among 300 teams"
+  ].join("\n");
+  var WEAK = [
+    "Rahul Kumar", "I want a good job in IT company. I am hardworking and sincere person.",
+    "I know computer and internet. I did some projects in college with my friends.",
+    "Education: BCA from local college.", "Hobbies: cricket, music, movies.",
+    "I will work hard and learn everything quickly. Please give me one chance."
+  ].join("\n");
+
+  function $(id) { return document.getElementById(id); }
+  // Local-only validation counts (see VALIDATION-MEASUREMENT.md): aggregate
+  // numbers in localStorage on this device; resume/JD text is never stored
+  // or sent, and there are no network calls or analytics.
+  var SOURCE = CareerAIIntent.sanitizeSource(new URLSearchParams(location.search).get("src"));
+  var STORE_KEY = "careerai_validation_v1";
+  var state = CareerAIIntent.createState();
+  try { var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+        if (saved && saved.v === 1) state = saved; } catch (e) { /* storage unavailable: count in-page */ }
+  function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} renderFunnel(); }
+  function renderFunnel() {
+    var s = CareerAIIntent.summary(state);
+    $("funnelStats").textContent = "Source: " + SOURCE + " · checker completions (your own resume): " +
+      s.checkerCompletions + " · sample completions (not counted as demand): " + s.sampleCompletions +
+      " · ₹299 test intent: " + s.intent299 + " · ₹499 test intent: " + s.intent499 +
+      " · score bands weak/average/strong: " + s.scoreBands.weak + "/" + s.scoreBands.average + "/" + s.scoreBands.strong;
+    $("count-sprint299").textContent = s.intent299 + " unique intent (" + s.intentClicks299 + " clicks)";
+    $("count-pack499").textContent = s.intent499 + " unique intent (" + s.intentClicks499 + " clicks)";
+  }
+  CareerAIIntent.record(state, "page_view", { source: SOURCE }); save();
+  var sampleUsed = false;
+  $("sampleStrong").onclick = function () { $("resume").value = STRONG; $("jd").value = SAMPLE_JD; sampleUsed = true; };
+  $("sampleWeak").onclick = function () { $("resume").value = WEAK; $("jd").value = SAMPLE_JD; sampleUsed = true; };
+  ["resume", "jd"].forEach(function (id) { $(id).addEventListener("input", function () { sampleUsed = false; }); });
+  document.querySelectorAll("[data-intent]").forEach(function (b) {
+    b.onclick = function () {
+      var price = b.getAttribute("data-intent") === "pack499" ? 499 : 299;
+      CareerAIIntent.record(state, "price_intent", { price: price, source: SOURCE }); save();
+      b.textContent = "Thanks — ₹" + price + " test intent counted on this device only";
+    };
+  });
+  $("copySummary").onclick = function () {
+    CareerAIIntent.record(state, "copy_summary", { source: SOURCE }); save();
+    var text = CareerAIIntent.summaryText(state, SOURCE);
+    function done(ok) { $("copyStatus").textContent = ok
+      ? "Copied. Paste it wherever you found this tool — only if you want to. Nothing was sent automatically."
+      : "Copy failed in this browser — summary: " + text; }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    else done(false);
+  };
+  $("resetCounts").onclick = function () {
+    state = CareerAIIntent.createState();
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    renderFunnel(); $("copyStatus").textContent = "Counts cleared on this device.";
+  };
+  function pills(list, cls) {
+    return list.length ? list.map(function (k) { return '<span class="pill ' + cls + '">' + k + "</span>"; }).join("")
+                       : '<span class="sub">None</span>';
+  }
+  $("analyse").onclick = function () {
+    CareerAIIntent.record(state, "checker_attempt", { source: SOURCE }); save();
+    var resume = $("resume").value.trim(), jd = $("jd").value.trim();
+    if (resume.length < 30 || jd.length < 30) {
+      $("err").textContent = "Pehle dono boxes mein text paste karo (resume + job description), phir check karo.";
+      return;
+    }
+    $("err").textContent = "";
+    var r = CareerAI.analyse(resume, jd);
+    $("results").hidden = false;
+    $("scoreNum").textContent = r.score;
+    $("scoreBar").style.width = r.score + "%";
+    $("scoreWord").textContent = r.score >= 75 ? "Strong match — apply karo, bas JD ke hisaab se tweak karo."
+      : r.score >= 50 ? "Average match — neeche wale fixes se score badhega."
+      : "Weak match — pehle fixes karo, phir apply karo. Ghabrao mat, fresher resume fix hota hai.";
+    $("breakdown").innerHTML = "<p class='sub'>Keywords " + r.breakdown.keywords + "/50 · Quantified bullets " +
+      r.breakdown.quantified + "/20 · Sections " + r.breakdown.sections + "/20 · Length " + r.breakdown.length +
+      "/10 · Resume " + r.wordCount + " words</p>";
+    $("matched").innerHTML = pills(r.matched, "ok");
+    $("missing").innerHTML = pills(r.missing, "miss");
+    $("quant").innerHTML = "<p>" + r.quantifiedBullets + " of " + r.bullets + " bullets have numbers (" +
+      Math.round(r.quantRatio * 100) + "%). Target: kam se kam aadhe bullets mein number ho.</p>";
+    $("sections").innerHTML = r.sections.map(function (s) {
+      return '<span class="pill ' + (s.present ? "ok" : "miss") + '">' + (s.present ? "✓ " : "✗ ") + s.label + "</span>";
+    }).join("");
+    $("fixes").innerHTML = r.fixes.map(function (f) { return "<li>" + f + "</li>"; }).join("");
+    CareerAIIntent.record(state, "checker_complete",
+      { sample: sampleUsed, score: r.score, source: SOURCE }); save();
+    $("results").scrollIntoView({ behavior: "smooth" });
+  };
+})();
+</script>
+</body>
+</html>
