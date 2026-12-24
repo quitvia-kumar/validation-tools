@@ -204,6 +204,7 @@ function run() {
     ? cues.map(function(c){return '<div class="cue"><span class="time">'+formatSrtTime(c.start)+' → '+formatSrtTime(c.end)+'</span><br>'+esc(c.text)+'</div>';}).join('')
     : '<p class="muted">No caption lines found. Paste at least one line of transcript.</p>';
   currentSrt = toSRT(cues);
+  document.getElementById('copyMsg').textContent = '';
   document.getElementById('srt').textContent = currentSrt || '—';
   document.getElementById('hooks').innerHTML = cues.length
     ? generateHooks(cues).map(function(h){return '<div class="cue"><span class="time">'+esc(h.template)+'</span><br>'+esc(h.title)+'</div>';}).join('')
@@ -214,15 +215,18 @@ document.getElementById('sample').addEventListener('click', function(){
   document.getElementById('input').value = SAMPLE; run();
 });
 document.getElementById('download').addEventListener('click', function(){
-  if (!currentSrt) return;
+  if (!currentSrt) { document.getElementById('copyMsg').textContent = 'Pehle transcript paste karke "Make captions + hooks" dabao — phir SRT download hoga.'; return; }
   var a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([currentSrt], {type:'text/plain'}));
   a.download = 'hinglishclip-captions.srt'; a.click(); URL.revokeObjectURL(a.href);
 });
 document.getElementById('copy').addEventListener('click', function(){
-  if (!currentSrt || !navigator.clipboard) return;
+  if (!currentSrt) { document.getElementById('copyMsg').textContent = 'Pehle transcript paste karke "Make captions + hooks" dabao — phir SRT copy hoga.'; return; }
+  if (!navigator.clipboard) { document.getElementById('copyMsg').textContent = 'Copy is browser mein available nahi — upar SRT text select karke copy karo, ya Download .srt use karo.'; return; }
   navigator.clipboard.writeText(currentSrt).then(function(){
     document.getElementById('copyMsg').textContent = 'Copied.';
+  }).catch(function(){
+    document.getElementById('copyMsg').textContent = 'Copy fail hua — upar SRT text select karke copy karo, ya Download .srt use karo.';
   });
 });
 document.getElementById('intent').addEventListener('click', function(){
