@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HinglishClip — Day-1 validation prototype (test)</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#111827;color:#f9fafb}
+  main{max-width:880px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:28px;margin:0 0 4px} .sub{color:#d1d5db;margin:0 0 16px}
+  .card{background:#1f2937;border:1px solid #374151;border-radius:14px;padding:16px;margin:14px 0}
+  textarea{width:100%;box-sizing:border-box;min-height:150px;border-radius:10px;border:1px solid #4b5563;background:#0b1220;color:#f9fafb;padding:12px;font-size:15px}
+  button{background:#f59e0b;color:#111827;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;margin:6px 6px 6px 0}
+  button.secondary{background:#374151;color:#f9fafb}
+  pre{white-space:pre-wrap;background:#0b1220;border-radius:10px;padding:12px;overflow:auto}
+  .cue{padding:8px 0;border-bottom:1px solid #374151}.time{color:#fbbf24;font-variant-numeric:tabular-nums;font-size:13px}
+  .price{display:flex;gap:12px;flex-wrap:wrap}.price div{flex:1;min-width:180px;background:#0b1220;border-radius:10px;padding:14px}
+  .big{font-size:26px;font-weight:800}.muted{color:#d1d5db;font-size:14px}.warn{border-color:#f59e0b}
+</style>
+</head>
+<body>
+<main>
+  <h1>HinglishClip</h1>
+  <p class="sub">Hindi / Hinglish transcript &rarr; Roman-Hinglish captions (SRT) + 3 hook/title ideas. Day-1 validation prototype.</p>
+
+  <section class="card warn">
+    <strong>Honest limits — read first</strong>
+    <p class="muted">This is a local test build. It does <b>not</b> transcribe video or audio, does <b>not</b> render or clip video, and makes no network calls. You paste a transcript you already have; everything runs in this page only. Devanagari is converted with a rule-based transliterator plus common-word fixes — check names and spellings before posting. Hook titles come from transparent templates below, not AI, and make no performance promise.</p>
+  </section>
+
+  <section class="card">
+    <h2>1. Paste transcript</h2>
+    <p class="muted">One line per caption, or prefix lines with timestamps like <code>00:05</code>, <code>[00:05]</code> or <code>00:05-00:09</code>. Plain lines get 3 seconds each.</p>
+    <textarea id="input" aria-label="Transcript input" placeholder="00:00 दोस्तों आज हम पैसे की बात करेंगे&#10;00:04 क्योंकि यही गलती सब करते हैं"></textarea>
+    <div>
+      <button id="run">Make captions + hooks</button>
+      <button id="sample" class="secondary">Load sample</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Roman-Hinglish captions</h2>
+    <div id="captions"><p class="muted">Nothing yet — paste a transcript and press the button.</p></div>
+    <h3>SRT export</h3>
+    <pre id="srt">—</pre>
+    <button id="download" class="secondary">Download .srt</button>
+    <button id="copy" class="secondary">Copy SRT</button>
+    <span id="copyMsg" class="muted"></span>
+  </section>
+
+  <section class="card">
+    <h2>3. Hook / title variants (template-generated)</h2>
+    <div id="hooks"><p class="muted">Templates used: curiosity gap, common-mistake warning, and 60-second explainer — filled with your topic words.</p></div>
+  </section>
+
+  <section class="card">
+    <h2>Planned pricing (test anchors only — nothing is for sale here)</h2>
+    <div class="price">
+      <div><div class="big">₹29<span class="muted">/day</span></div><p class="muted">Day pass idea for a batch of clips.</p></div>
+      <div><div class="big">₹299<span class="muted">/mo</span></div><p class="muted">Starter plan idea for regular creators.</p></div>
+    </div>
+    <p class="muted">Paid-intent test: the button below only counts clicks <b>in this page, on this device</b>. No signup, no payment, no data leaves your browser, and the count is not a real user number.</p>
+    <button id="intent">I would pay for this (test click)</button>
+    <span id="intentCount" class="muted">Test clicks this session: 0</span>
+  </section>
+</main>
+<script>
+/* CORE START */
+'use strict';
+var WORD_FIXES = {
+  'मैं':'main','है':'hai','हैं':'hain','नहीं':'nahi','क्या':'kya','क्यों':'kyon',
+  'कैसे':'kaise','आप':'aap','आपका':'aapka','हम':'hum','तुम':'tum','यह':'yeh','ये':'ye',
+  'वो':'woh','और':'aur','लेकिन':'lekin','क्योंकि':'kyunki','बहुत':'bahut','अच्छा':'achha',
+  'ठीक':'theek','दोस्तों':'doston','आज':'aaj','कल':'kal','पैसा':'paisa','पैसे':'paise',
+  'काम':'kaam','बात':'baat','लोग':'log','समय':'samay','गलती':'galti','सब':'sab',
+  'करते':'karte','करेंगे':'karenge','होगा':'hoga','चाहिए':'chahiye','सिर्फ':'sirf',
+  'जानो':'jaano','समझो':'samjho','देखो':'dekho','सुनो':'suno','बताता':'batata',
+  'कोई':'koi','कंपनी':'company','करोड़':'karod','मॉडल':'model','कमेंट':'comment','बिज़नेस':'business','सिर्फ़':'sirf','आंकड़े':'aankde','नेतृत्व':'netritva','जनवरी':'january','की':'ki','का':'ka','के':'ke','यही':'yehi','लिए':'liye','में':'mein','से':'se','को':'ko','पर':'par','भी':'bhi','एक':'ek','दो':'do','तीन':'teen','पहले':'pehle','फिर':'phir','अब':'ab'
+};
+var VOWELS = {'अ':'a','आ':'aa','इ':'i','ई':'ee','उ':'u','ऊ':'oo','ऋ':'ri','ए':'e','ऐ':'ai','ओ':'o','औ':'au'};
+var MATRAS = {'ा':'aa','ि':'i','ी':'ee','ु':'u','ू':'oo','ृ':'ri','े':'e','ै':'ai','ो':'o','ौ':'au','ॉ':'o','ॅ':'e'};
+var CONSONANTS = {'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'ng','च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'ny',
+  'ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n',
+  'प':'p','फ':'ph','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'sh','ष':'sh','स':'s','ह':'h'};
+var NUKTA = {'क':'q','ख':'kh','ग':'g','ज':'z','ड':'d','ढ':'dh','फ':'f'};
+
+function transliterateWord(word) {
+  var m = word.match(/^([^\u0900-\u097F]*)([\u0900-\u097F]+)([^\u0900-\u097F]*)$/);
+  if (!m) return word;
+  var coreWord = m[2].replace(/[।.,!?]+$/, ''), trail = m[2].slice(coreWord.length).replace(/।/g, '.');
+  if (WORD_FIXES[coreWord]) return m[1] + WORD_FIXES[coreWord] + trail + m[3];
+  var chars = Array.from(m[2]), out = '';
+  for (var i = 0; i < chars.length; i++) {
+    var c = chars[i], next = chars[i + 1];
+    if (CONSONANTS[c]) {
+      var base = CONSONANTS[c];
+      if (next === '़') { base = NUKTA[c] || base; i++; next = chars[i + 1]; }
+      if (next === '्') { out += base; i++; }
+      else if (next && MATRAS[next]) { out += base + MATRAS[next]; i++; }
+      else if (i === chars.length - 1) { out += base; }
+      else { out += base + 'a'; }
+    } else if (VOWELS[c]) { out += VOWELS[c]; }
+    else if (c === 'ं' || c === 'ँ') { out += (next && 'पफबभम'.indexOf(next) >= 0) ? 'm' : 'n'; }
+    else if (c === 'ः') { out += 'h'; }
+    else if (c === '।') { out += '.'; }
+    else if (MATRAS[c] || c === '्' || c === '़') { /* handled with consonant */ }
+    else { out += c; }
+  }
+  return m[1] + out + m[3];
+}
+function toRomanHinglish(text) {
+  return String(text || '').split(/\s+/).filter(Boolean).map(transliterateWord).join(' ')
+    .replace(/\s+([,.!?])/g, '$1').trim();
+}
+function parseTimestamp(s) {
+  var p = s.split(':').map(Number);
+  if (p.some(isNaN)) return null;
+  if (p.length === 2) return p[0] * 60 + p[1];
+  if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+  return null;
+}
+function formatSrtTime(sec) {
+  sec = Math.max(0, sec);
+  var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60),
+      s = Math.floor(sec % 60), ms = Math.round((sec - Math.floor(sec)) * 1000);
+  if (ms === 1000) { s++; ms = 0; }
+  function pad(n, w) { return String(n).padStart(w, '0'); }
+  return pad(h, 2) + ':' + pad(m, 2) + ':' + pad(s, 2) + ',' + pad(ms, 3);
+}
+function chunkText(text, maxChars) {
+  var words = text.split(/\s+/).filter(Boolean), chunks = [], cur = '';
+  words.forEach(function (w) {
+    if (cur && (cur + ' ' + w).length > maxChars) { chunks.push(cur); cur = w; }
+    else cur = cur ? cur + ' ' + w : w;
+  });
+  if (cur) chunks.push(cur);
+  return chunks.length ? chunks : [''];
+}
+function parseTranscript(input) {
+  var lines = String(input || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+  var cues = [], cursor = 0;
+  lines.forEach(function (line, idx) {
+    var start = null, end = null, text = line;
+    var range = line.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–]\s*(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*[:\-]?\s*(.*)$/);
+    var single = line.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*[:\-]?\s*(.*)$/);
+    if (range) { start = parseTimestamp(range[1]); end = parseTimestamp(range[2]); text = range[3]; }
+    else if (single) { start = parseTimestamp(single[1]); text = single[2]; }
+    if (start === null) start = cursor;
+    if (!text) return;
+    var roman = toRomanHinglish(text);
+    var chunks = chunkText(roman, 42);
+    var nextStart = null;
+    for (var j = idx + 1; j < lines.length; j++) {
+      var nm = lines[j].match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)/);
+      if (nm) { nextStart = parseTimestamp(nm[1]); break; }
+    }
+    var span = end !== null && end > start ? end - start
+      : (nextStart !== null && nextStart > start ? nextStart - start : Math.max(3, chunks.length * 2.5));
+    var per = span / chunks.length;
+    chunks.forEach(function (chunk, k) {
+      cues.push({ start: +(start + per * k).toFixed(3), end: +(start + per * (k + 1)).toFixed(3), text: chunk });
+    });
+    cursor = start + span;
+  });
+  return cues;
+}
+function toSRT(cues) {
+  return cues.map(function (c, i) {
+    return (i + 1) + '\n' + formatSrtTime(c.start) + ' --> ' + formatSrtTime(c.end) + '\n' + c.text;
+  }).join('\n\n') + (cues.length ? '\n' : '');
+}
+var STOP = {'hai':1,'hain':1,'main':1,'aap':1,'hum':1,'tum':1,'yeh':1,'ye':1,'woh':1,'aur':1,'lekin':1,
+  'kyunki':1,'bahut':1,'aaj':1,'ab':1,'ek':1,'ko':1,'ka':1,'ki':1,'ke':1,'mein':1,'se':1,'par':1,
+  'doston':1,'kee':1,'ki':1,'ka':1,'ke':1,'yehi':1,'liye':1,'nahi':1,'kya':1,'kyon':1,'kaise':1,'sab':1,'bhi':1,'toh':1,'hi':1,'tha':1,'thi':1,'the':1,'kar':1};
+function topicPhrase(cues) {
+  var freq = {};
+  cues.forEach(function (c) {
+    c.text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).forEach(function (w) {
+      if (w.length > 2 && !STOP[w]) freq[w] = (freq[w] || 0) + 1;
+    });
+  });
+  var top = Object.keys(freq).sort(function (a, b) { return freq[b] - freq[a]; }).slice(0, 3);
+  return top.length ? top.join(' ') : 'is topic';
+}
+function generateHooks(cues) {
+  var topic = topicPhrase(cues);
+  var all = cues.map(function (c) { return c.text; }).join(' ');
+  var num = (all.match(/\b\d[\d,]*\b/) || [])[0];
+  return [
+    { template: 'Curiosity gap', title: topic + ' ka woh sach jo koi nahi batata' },
+    { template: 'Common-mistake warning', title: topic + ' mein ye galti mat karna' },
+    { template: '60-second explainer', title: num ? (num + ' wali baat: ' + topic + ' sirf 60 second mein samjho')
+                                                 : ('Sirf 60 second mein ' + topic + ' samjho') }
+  ];
+}
+/* CORE END */
+
+var SAMPLE = '00:00 दोस्तों आज हम पैसे की बात करेंगे\n00:04 क्योंकि यही गलती सब करते हैं\n00:08 सिर्फ 3 नियम याद रखो\n00:12 फिर काम आसान होगा';
+var currentSrt = '', intentClicks = 0;
+function esc(s){return s.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function run() {
+  var cues = parseTranscript(document.getElementById('input').value);
+  document.getElementById('captions').innerHTML = cues.length
+    ? cues.map(function(c){return '<div class="cue"><span class="time">'+formatSrtTime(c.start)+' → '+formatSrtTime(c.end)+'</span><br>'+esc(c.text)+'</div>';}).join('')
+    : '<p class="muted">No caption lines found. Paste at least one line of transcript.</p>';
+  currentSrt = toSRT(cues);
+  document.getElementById('srt').textContent = currentSrt || '—';
+  document.getElementById('hooks').innerHTML = cues.length
+    ? generateHooks(cues).map(function(h){return '<div class="cue"><span class="time">'+esc(h.template)+'</span><br>'+esc(h.title)+'</div>';}).join('')
+    : '<p class="muted">Add a transcript first.</p>';
+}
+document.getElementById('run').addEventListener('click', run);
+document.getElementById('sample').addEventListener('click', function(){
+  document.getElementById('input').value = SAMPLE; run();
+});
+document.getElementById('download').addEventListener('click', function(){
+  if (!currentSrt) return;
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([currentSrt], {type:'text/plain'}));
+  a.download = 'hinglishclip-captions.srt'; a.click(); URL.revokeObjectURL(a.href);
+});
+document.getElementById('copy').addEventListener('click', function(){
+  if (!currentSrt || !navigator.clipboard) return;
+  navigator.clipboard.writeText(currentSrt).then(function(){
+    document.getElementById('copyMsg').textContent = 'Copied.';
+  });
+});
+document.getElementById('intent').addEventListener('click', function(){
+  intentClicks++;
+  document.getElementById('intentCount').textContent =
+    'Test clicks this session: ' + intentClicks + ' (local only, not sent anywhere)';
+});
+</script>
+</body>
+</html>
