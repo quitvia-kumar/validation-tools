@@ -22,7 +22,6 @@
 <main>
   <h1>HinglishClip</h1>
   <p class="sub">Hindi / Hinglish transcript &rarr; Roman-Hinglish captions (SRT) + 3 hook/title ideas. Day-1 validation prototype.</p>
-  <p class="sub">Commented <b>CLIP</b> on Instagram, or came from the bio link? You&rsquo;re in the right place &mdash; paste your Hindi transcript below to start, free in your browser.</p>
 
   <section class="card warn">
     <strong>Honest limits — read first</strong>
@@ -63,6 +62,7 @@
     <p class="muted">Paid-intent test: the button below only counts clicks <b>in this page, on this device</b>. No signup, no payment, no data leaves your browser, and the count is not a real user number.</p>
     <button id="intent">I would pay for this (test click)</button>
     <span id="intentCount" class="muted">Test clicks this session: 0</span>
+    <p class="muted">Want early access? <a href="mailto:sanjeev087@muse.ai?subject=CLIP%20intent&body=I%20would%20pay%20for%20HinglishClip.%20Please%20tell%20me%20when%20it%20launches.">Email CLIP intent</a> (opens your mail app; nothing is sent unless you press send) or comment <b>CLIP</b> on <a href="https://www.instagram.com/bazaarandboardroom/">@bazaarandboardroom</a>.</p>
   </section>
 </main>
 <script>
@@ -205,7 +205,6 @@ function run() {
     ? cues.map(function(c){return '<div class="cue"><span class="time">'+formatSrtTime(c.start)+' → '+formatSrtTime(c.end)+'</span><br>'+esc(c.text)+'</div>';}).join('')
     : '<p class="muted">No caption lines found. Paste at least one line of transcript.</p>';
   currentSrt = toSRT(cues);
-  document.getElementById('copyMsg').textContent = '';
   document.getElementById('srt').textContent = currentSrt || '—';
   document.getElementById('hooks').innerHTML = cues.length
     ? generateHooks(cues).map(function(h){return '<div class="cue"><span class="time">'+esc(h.template)+'</span><br>'+esc(h.title)+'</div>';}).join('')
@@ -216,18 +215,15 @@ document.getElementById('sample').addEventListener('click', function(){
   document.getElementById('input').value = SAMPLE; run();
 });
 document.getElementById('download').addEventListener('click', function(){
-  if (!currentSrt) { document.getElementById('copyMsg').textContent = 'Pehle transcript paste karke "Make captions + hooks" dabao — phir SRT download hoga.'; return; }
+  if (!currentSrt) return;
   var a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([currentSrt], {type:'text/plain'}));
   a.download = 'hinglishclip-captions.srt'; a.click(); URL.revokeObjectURL(a.href);
 });
 document.getElementById('copy').addEventListener('click', function(){
-  if (!currentSrt) { document.getElementById('copyMsg').textContent = 'Pehle transcript paste karke "Make captions + hooks" dabao — phir SRT copy hoga.'; return; }
-  if (!navigator.clipboard) { document.getElementById('copyMsg').textContent = 'Copy is browser mein available nahi — upar SRT text select karke copy karo, ya Download .srt use karo.'; return; }
+  if (!currentSrt || !navigator.clipboard) return;
   navigator.clipboard.writeText(currentSrt).then(function(){
     document.getElementById('copyMsg').textContent = 'Copied.';
-  }).catch(function(){
-    document.getElementById('copyMsg').textContent = 'Copy fail hua — upar SRT text select karke copy karo, ya Download .srt use karo.';
   });
 });
 document.getElementById('intent').addEventListener('click', function(){
